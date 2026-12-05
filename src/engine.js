@@ -151,7 +151,7 @@ class Sim{
         u.lat+=(t-u.enq)+d.lat; this.handle(n,u);
       }
       if(!n.queue.length) n.qW=0;
-      n.util=n.util*0.85+0.15*Math.min(1.5,used/(d.cap*dt) + (n.queue.length?0.15:0));
+      n.util=n.util*0.85+0.15*Math.min(1.2,used/(d.cap*dt)); // tải thật: phần công suất đã dùng (không cộng thêm khi có hàng chờ)
       if(n.type==='cache'){const tot=n.hits+n.miss; if(tot>50){n.hitRate=n.hitRate*0.7+0.3*(n.hits/tot); n.hits=n.miss=0}}
     }
   }

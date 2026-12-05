@@ -56,7 +56,7 @@ const LEVELS = [
 {
   id:3, chapter:'Chương 3', title:'Database nghẹt thở',
   blurb:'Ai cũng lướt xem sự kiện. Database bắt đầu thở không ra hơi.',
-  duration:75, budget:520, star3:470, goalErr:0.02, goalP99:300,
+  duration:75, budget:540, star3:470, goalErr:0.02, goalP99:300,
   palette:['server','lb','cache','replica'],
   rate:t=> ramp(t,12,32,300,1200), write:()=>0.05,
   preset:{nodes:[['users',90,240,1],['lb',250,240,1],['server',430,170,0],['server',430,310,0],['db',760,240,1]], edges:[[0,1],[1,2],[1,3],[2,4],[3,4]]},
@@ -72,7 +72,7 @@ const LEVELS = [
     ['linh','Bên lễ hội khen app mình nhanh hơn trang chính thức của họ '],
   ],
   lose:[['bao','Nhìn xem node nào đỏ. Nếu là Database thì đặt Cache giữa Server và DB. Nếu là Server thì thêm Server.']],
-  hint:[['bao','Thêm 1 Cache. Nối mọi Server → Cache, rồi Cache → Database (giữ dây Server → Database cho lệnh ghi). Thêm 2–3 Server và nối LB tới chúng.']],
+  hint:[['bao','Traffic lên 1.200 req/s mà mỗi Server chỉ chịu 300, nên cần tổng cộng 5 Server (4 là vừa khít, sẽ nghẽn). Thêm 1 Cache, nối mọi Server → Cache, Cache → Database, và giữ dây Server → Database cho lệnh ghi. Replica là tùy chọn, đắt hơn.']],
 },
 {
   id:4, chapter:'Chương 4', title:'20h, mở bán concert',
