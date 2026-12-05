@@ -142,3 +142,34 @@ const LEVELS = [
 },
 ];
 const SANDBOX={rate:500, write:0.15};
+
+/* ================== SENIOR RA TAY: lời giải chuẩn cho từng màn ==================
+   Toạ độ add dùng cùng khung 880x480 với preset. Chỉ số node: preset trước, rồi tới các node add theo thứ tự. */
+const SOLUTIONS={
+  1:{edges:[[0,1],[1,2]],
+     explain:[['bao','Nhìn anh làm nhé: <b>Người dùng → Server → Database</b>. Request cần một đường đi trọn vẹn từ người dùng tới dữ liệu, thiếu một đoạn là rơi hết.']]},
+  2:{cut:[[0,1]], add:[['lb',260,240],['server',420,380]],
+     edges:[[0,3],[3,1],[3,4],[4,2]],
+     explain:[['bao','Anh cắt dây Người dùng → Server, đặt <b>Load Balancer</b> làm cửa vào duy nhất, rồi thêm 1 Server phía sau.'],
+              ['bao','2 server × 300 = 600 req/s, dư cho đỉnh 520. Thêm máy thay vì mua máy to hơn, đó là <em>scale ngang</em>.']]},
+  3:{add:[['server',430,60],['server',430,440],['server',560,240],['cache',640,120]],
+     edges:[[1,5],[1,6],[1,7],[2,8],[3,8],[5,8],[6,8],[7,8],[5,4],[6,4],[7,4],[8,4]],
+     explain:[['bao','Đỉnh là 1.200 req/s, mỗi server chịu 300, nên cần <b>5 server</b>. 4 là vừa khít, chỉ cần traffic nhích lên là nghẽn.'],
+              ['bao','Anh đặt <b>Cache</b> giữa Server và Database: dữ liệu nóng nằm sẵn trong RAM, DB chỉ nhận phần miss. Server vẫn nối thẳng DB để <em>ghi</em>.']]},
+  4:{add:[['server',410,40],['server',410,450],['server',530,300],['queue',640,400]],
+     edges:[[1,7],[1,8],[1,9],[2,10],[3,10],[4,10],[7,10],[8,10],[9,10],[10,6],[7,5],[8,5],[9,5],[7,6],[8,6],[9,6]],
+     explain:[['bao','Lúc mở bán 60% là lệnh <b>ghi</b>, mà ghi tốn DB gấp 3 lần đọc. Cache không cứu được ghi.'],
+              ['bao','Anh đặt <b>Queue</b>: mọi server đẩy lệnh ghi vào Queue rồi trả lời khách ngay, Queue xả dần xuống DB khi DB rảnh. Thêm 3 server cho đủ 1.500 req/s.']]},
+  5:{add:[['server',860,120],['server',860,420],['replica',700,60]],
+     edges:[[1,9],[1,10],[9,6],[10,6],[9,7],[10,7],[6,11],[2,8],[3,8],[4,8],[5,8],[9,8],[10,8]],
+     explain:[['msg','"Alo, anh Bảo đây. Anh thêm <b>2 server dự phòng</b>: một con chết thì những con còn lại vẫn gánh được."'],
+              ['msg','"Thêm <b>Replica</b> sau Cache để lúc Cache restart thì tải đọc chia đôi. Nối thẳng Server → Database làm đường lui khi Cache chết. Máy nào sập thì em vẫn phải chạy ra khởi động lại nhé."']]},
+};
+function applySolution(sim,L,addFn){
+  const S=SOLUTIONS[L.id]; if(!S) return false;
+  const ns=sim.nodes.slice();
+  for(const [a,b] of S.cut||[]) sim.edges=sim.edges.filter(e=>!(e.a===ns[a]&&e.b===ns[b]));
+  for(const [t,x,y] of S.add||[]) ns.push(addFn(t,x,y));
+  for(const [a,b] of S.edges) if(ns[a]&&ns[b]) sim.connect(ns[a],ns[b]);
+  return true;
+}

@@ -207,6 +207,20 @@ function objAtTile(c,r){for(const o of objs) if(c>=o.c&&c<o.c+o.w&&r>=o.r&&r<o.r
 function npcAtTile(c,r){return npcs.find(n=>!n.walking&&n.c===c&&n.r===r)||null}
 function blocked(c,r){return staticSolid(c,r)||!!objAtTile(c,r)||!!nodeAtTile(c,r)||!!npcAtTile(c,r)}
 function placeFree(c,r){for(const [dc,dr] of [[0,0],[1,0],[0,1],[1,1]]){const cc=c+dc,rr=r+dr; if(!inRoom(cc,rr)||blocked(cc,rr)) return false; if(player&&Math.floor(player.x/T)===cc&&Math.floor((player.y-2)/T)===rr) return false} return true}
+function placeAt(t,x,y,lk){ // khung 880x480 của màn chơi → ô trong phòng máy
+  let c=Math.max(17,Math.min(38,17+Math.round((x-40)/860*21))), r=Math.max(3,Math.min(18,3+Math.round((y-60)/400*14)));
+  let tries=0; while(!placeFree(c,r)&&tries++<40){r++; if(r>18){r=3;c++}}
+  return addMachine(t,c,r,lk);
+}
+let seniorUsed=false;
+function seniorHelp(){
+  if(!LV||LV.company||LV.sandbox||!SOLUTIONS[LV.id]){toast('Màn này không có lời giải mẫu.','info');return}
+  if(mode!=='day'){toast('Chỉ nhờ Senior được trước khi vào ca trực.','info');return}
+  resetDay(); seniorUsed=true;
+  applySolution(sim,LV,(t,x,y)=>placeAt(t,x,y,false));
+  markQuest('build'); markQuest('ask'); updateHUD(true);
+  playDialog(SOLUTIONS[LV.id].explain.concat([['sys','Senior đã dựng xong hệ thống. Màn có nhờ Senior chỉ được <b>tối đa 1 sao</b>. Muốn 3 sao thì bấm Làm lại và tự dựng.']]));
+}
 function addMachine(type,c,r,locked){
   const n=sim.addNode(type,(c+1)*T,(r+1)*T,locked); n.c=c; n.r=r; return n;
 }
@@ -230,11 +244,8 @@ function resetDay(){
   ];
   npcs=[{who:'linh',c:10,r:6,dir:'left'}]; if(LV.id!==5) npcs.push({who:'bao',c:4,r:10,dir:'left'});
   // đặt máy theo preset
-  const ns=LV.preset.nodes.map(([t,x,y,lk])=>{
-    let c=Math.max(17,Math.min(38,17+Math.round((x-40)/860*21))), r=Math.max(3,Math.min(18,3+Math.round((y-60)/400*14)));
-    let tries=0; while(!placeFree(c,r)&&tries++<40){r++; if(r>18){r=3;c++}}
-    return addMachine(t,c,r,lk);
-  });
+  seniorUsed=false;
+  const ns=LV.preset.nodes.map(([t,x,y,lk])=>placeAt(t,x,y,lk));
   for(const [a,b] of LV.preset.edges) sim.connect(ns[a],ns[b]);
   player={x:7*T+8,y:16*T+14,dir:'up',frame:0,walkT:0,path:[],then:null};
   quests=[{id:'build',text:'Chuẩn bị hệ thống trong phòng máy'},{id:'shift',text:'Ra bàn trực (cạnh cửa phòng máy) để vào ca'},{id:'survive',text:LV.duration?`Trụ qua ca trực, lỗi ≤ ${LV.goalErr*100}%, p99 ≤ ${LV.goalP99}ms`:'Thử nghiệm thoải mái'}];
@@ -458,6 +469,7 @@ function updateHUD(force){
     L.innerHTML=`<h3>Việc hôm nay</h3>${qs.map(q=>`<div class="q ${q.done?'done':''}"><i></i><span>${q.text}</span></div>`).join('')}
       ${LV.sandbox?sandboxCtl():''}
       <button class="btn go" style="width:100%;margin-top:8px" onclick="startShift()">Bắt đầu ca trực</button>
+      ${!LV.sandbox&&SOLUTIONS[LV.id]?`<button class="btn" style="width:100%;margin-top:6px" onclick="seniorHelp()">${seniorUsed?(LV.id===5?'Đã gọi anh Bảo':'Senior đã ra tay'):(LV.id===5?'Gọi anh Bảo ra tay':'Senior ra tay')}</button>`:''}
       <div class="keys">Hoặc đi tới bàn có biển TRỰC (mũi tên vàng) và bấm E.<br>WASD / mũi tên: đi · E: tương tác · 1–8: chọn đồ</div>`;
   }
 }
@@ -512,6 +524,7 @@ function finish(){
   mode='end'; ended=true; markQuest('survive');
   const s=sim.summary(); const pass=s.err<=LV.goalErr&&s.p99<=LV.goalP99;
   let stars=0; if(pass){stars=1; if(s.err<=LV.goalErr/2) stars++; if(s.cost<=LV.star3) stars++}
+  if(seniorUsed) stars=Math.min(stars,1);
   if(pass){save.done[LV.id]=true; save.stars[LV.id]=Math.max(save.stars[LV.id]||0,stars); persist()}
   for(const o of objs) if(o.kind==='oncall') o.active=false;
   playDialog(pass?LV.win:LV.lose,()=>showResult(pass,stars,s));
@@ -528,6 +541,7 @@ function showResult(pass,stars,s){
     <div class="line"><span>Chi phí hạ tầng (3 sao nếu ≤ ${LV.star3}tr)</span><span>${s.cost}tr</span></div>
     <div class="line"><span>Request phục vụ</span><span>${Math.round(s.served).toLocaleString('vi')}</span></div>
     ${s.topReason&&s.failed>0?`<div class="why">Lỗi nhiều nhất: ${s.topReason} (${(s.topShare*100).toFixed(1)}% tổng request).</div>`:''}
+    ${seniorUsed?'<div class="why">Ca này có Senior ra tay nên tối đa 1 sao. Tự dựng lại để lấy đủ 3 sao.</div>':''}
     <div class="why">Sao 1: qua ca · Sao 2: lỗi ≤ ${pc(LV.goalErr/2)} · Sao 3: chi phí ≤ ${LV.star3}tr</div>
     <div class="ract">${pass&&nextL?`<button class="btn go" id="rNext">${nextL.sandbox?'Mở ngày tự do':'Đi ngủ, sang ngày mới'}</button>`:''}
       <button class="btn" id="rAgain">Làm lại ngày này</button><button class="btn" id="rMenu">Về lịch</button></div>`;
